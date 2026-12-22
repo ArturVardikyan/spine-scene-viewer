@@ -1,0 +1,113 @@
+import { observer } from 'mobx-react-lite';
+import { useState, type DragEvent } from 'react';
+import type { AppStore } from '../app/AppStore';
+import { isSlotDrawn } from '../files/skeleton';
+import type { Host, SceneNode } from '../scene/SceneStore';
+
+export const SceneTree = observer(function SceneTree({ store }: { store: AppStore }) {
+  const drop = useDropTarget(store, null);
+  const nodes = store.scene.childrenOf(null);
+  return (
+    <section className={`grow ${drop.className}`} {...drop.handlers}>
+      <h2>Scene</h2>
+      {nodes.length === 0 ? (
+        <p className="note">Drag a file here or onto the stage.</p>
+      ) : (
+        <ul className="rows tree">
+          {nodes.map((node) => (
+            <TreeNode key={node.id} store={store} node={node} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+});
+
+const TreeNode = observer(function TreeNode({ store, node }: { store: AppStore; node: SceneNode }) {
+  const { scene, packs } = store;
+  const pack = packs.packs.get(node.pack);
+  return (
+    <li>
+      <div className="row-line">
+        <button
+          className="row draggable"
+          aria-pressed={scene.selectedId === node.id}
+          draggable
+          onDragStart={(event) => {
+            event.stopPropagation();
+            event.dataTransfer.setData('text/plain', node.id);
+            store.startDrag({ kind: 'node', id: node.id });
+          }}
+          onDragEnd={store.endDrag}
+          onClick={() => scene.select(node.id)}
+        >
+          <span className="name">{node.id}</span>
+          {!pack?.data && <span className="tag bad">File not loaded</span>}
+        </button>
+        <button
+          className="icon"
+          aria-label={node.visible ? `Hide ${node.id}` : `Show ${node.id}`}
+          title={node.visible ? 'Hide' : 'Show'}
+          onClick={() => scene.update(node.id, { visible: !node.visible })}
+        >
+          {node.visible ? '●' : '○'}
+        </button>
+      </div>
+      {pack && pack.info.containers.length > 0 && (
+        <ul>
+          {pack.info.containers.map((slot) => (
+            <TreeSlot
+              key={slot}
+              store={store}
+              host={{ node: node.id, slot }}
+              drawn={isSlotDrawn(pack.json, slot, node.skin)}
+            />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+});
+
+const TreeSlot = observer(function TreeSlot(props: { store: AppStore; host: Host; drawn: boolean }) {
+  const { store, host, drawn } = props;
+  const drop = useDropTarget(store, host);
+  const nodes = store.scene.childrenOf(host);
+  return (
+    <li className={`slot ${drop.className}`} {...drop.handlers}>
+      <span className="slot-name">{host.slot}</span>
+      {!drawn && nodes.length > 0 && <span className="tag bad">Not drawn: no image in this skin</span>}
+      {nodes.length > 0 && (
+        <ul>
+          {nodes.map((node) => (
+            <TreeNode key={node.id} store={store} node={node} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+});
+
+/** Lets a file or a node be dropped into a slot, or into the scene when `host` is `null`. */
+export function useDropTarget(store: AppStore, host: Host | null) {
+  const [over, setOver] = useState(false);
+  const handlers = {
+    onDragOver: (event: DragEvent) => {
+      if (!store.dragged) return;
+      // The innermost slot under the cursor decides, even when it refuses the drop.
+      event.stopPropagation();
+      if (!store.canDrop(host)) return;
+      event.preventDefault();
+      setOver(true);
+    },
+    onDragLeave: () => setOver(false),
+    onDrop: (event: DragEvent) => {
+      if (!store.dragged) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOver(false);
+      store.drop(host);
+    },
+  };
+  return { handlers, className: over ? 'drop-over' : '' };
+}

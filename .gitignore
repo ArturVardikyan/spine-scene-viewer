@@ -1,0 +1,9 @@
+node_modules
+dist
+.idea
+*.log
+*.tsbuildinfo
+
+# Local assistant notes (not published)
+CLAUDE.md
+.claude/
