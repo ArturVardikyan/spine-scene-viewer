@@ -3,6 +3,7 @@ import type { AppStore } from '../app/AppStore';
 
 export const Library = observer(function Library({ store }: { store: AppStore }) {
   const { list, findings } = store.packs;
+  const { activeSlot } = store.scene;
   return (
     <section>
       <h2>Files</h2>
@@ -16,13 +17,13 @@ export const Library = observer(function Library({ store }: { store: AppStore })
                 className="row draggable"
                 disabled={!pack.data}
                 draggable={pack.data !== null}
-                title={pack.problem ?? 'Drag to the scene or into a slot. Click to add to the centre.'}
+                title={pack.problem ?? `Drag to the scene or into a slot. Click to add to ${activeSlot?.slot ?? 'the centre'}.`}
                 onDragStart={(event) => {
                   event.dataTransfer.setData('text/plain', pack.name);
                   store.startDrag({ kind: 'pack', name: pack.name });
                 }}
                 onDragEnd={store.endDrag}
-                onClick={() => store.addToScene(pack.name)}
+                onClick={() => store.addToScene(pack.name, activeSlot)}
               >
                 <span className="name">{pack.name}</span>
                 {pack.data ? <span className="tag">{pack.info.version}</span> : <span className="tag bad">Not loaded</span>}

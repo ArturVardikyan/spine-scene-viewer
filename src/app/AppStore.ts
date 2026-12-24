@@ -20,8 +20,11 @@ export class AppStore {
     makeAutoObservable(this, { packs: false, scene: false }, { autoBind: true });
   }
 
-  /** Accepts any mix of Spine files, scene files and check rules, in one drop. */
-  async openFiles(files: SourceFile[]): Promise<void> {
+  /**
+   * Accepts any mix of Spine files, scene files and check rules, in one drop.
+   * With a `host` every opened Spine is also placed into that slot.
+   */
+  async openFiles(files: SourceFile[], host: Host | null = null): Promise<void> {
     if (files.length === 0) return;
     this.loading = true;
     this.messages = [];
@@ -63,6 +66,8 @@ export class AppStore {
         } catch (error) {
           messages.push(error instanceof Error ? error.message : String(error));
         }
+      } else if (host && this.scene.find(host.node)) {
+        for (const pack of opened) if (pack.data) this.addToScene(pack.name, host);
       } else if (scene === null && this.scene.nodes.length === 0 && opened.length === 1 && opened[0]!.data) {
         this.addToScene(opened[0]!.name);
       }
@@ -74,6 +79,17 @@ export class AppStore {
   addToScene(name: string, host: Host | null = null, x = 0, y = 0): void {
     const pack = this.packs.packs.get(name);
     if (pack) this.scene.add(name, pack.info, host, x, y);
+  }
+
+  /** Slots of a node offered as places: containers, slots already in use and the chosen one. */
+  openSlots(id: string): string[] {
+    const node = this.scene.find(id);
+    const info = node && this.packs.packs.get(node.pack)?.info;
+    if (!info) return [];
+    return info.slots.filter((slot) => {
+      const host = { node: id, slot };
+      return info.containers.includes(slot) || this.scene.isActiveSlot(host) || this.scene.childrenOf(host).length > 0;
+    });
   }
 
   startDrag(dragged: Dragged): void {

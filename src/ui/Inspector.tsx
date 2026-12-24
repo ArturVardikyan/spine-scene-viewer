@@ -1,5 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import type { AppStore } from '../app/AppStore';
+import type { SkeletonInfo } from '../files/skeleton';
 import type { Host, SceneNode } from '../scene/SceneStore';
 import type { SceneView } from '../view/SceneView';
 import { NumberField } from './NumberField';
@@ -36,6 +37,7 @@ export const Inspector = observer(function Inspector({ store, view }: Props) {
             }}
           />
           {view && <Playback store={store} view={view} node={node} />}
+          <SlotSelect store={store} node={node} info={info} />
         </>
       )}
 
@@ -62,19 +64,45 @@ export const Inspector = observer(function Inspector({ store, view }: Props) {
         </div>
       </section>
 
-      {info && (
-        <section>
-          <h3>Slots ({info.slots.length})</h3>
-          <ul className="slots">
-            {info.slots.map((slot) => (
-              <li key={slot} className={info.containers.includes(slot) ? 'container' : undefined}>
-                {slot}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </div>
+  );
+});
+
+/** Choosing a slot highlights it on the stage and opens its drop area. */
+const SlotSelect = observer(function SlotSelect(props: { store: AppStore; node: SceneNode; info: SkeletonInfo }) {
+  const { store, node, info } = props;
+  const { scene } = store;
+  const others = info.slots.filter((slot) => !info.containers.includes(slot));
+  const current = scene.activeSlot?.node === node.id ? scene.activeSlot.slot : '';
+  const choose = (slot: string) => scene.selectSlot(slot ? { node: node.id, slot } : null);
+  return (
+    <section>
+      <h3>Slots ({info.slots.length})</h3>
+      {info.containers.length > 0 && (
+        <div className="choices">
+          {info.containers.map((slot) => {
+            const count = scene.childrenOf({ node: node.id, slot }).length;
+            return (
+              <button key={slot} aria-pressed={slot === current} onClick={() => choose(slot === current ? '' : slot)}>
+                {slot}
+                {count > 0 && ` (${count})`}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {others.length > 0 && (
+        <label className="field">
+          Other slots
+          <select value={others.includes(current) ? current : ''} onChange={({ target }) => choose(target.value)}>
+            <option value="">Choose a slot</option>
+            {others.map((slot) => (
+              <option key={slot}>{slot}</option>
+            ))}
+          </select>
+        </label>
+      )}
+    </section>
   );
 });
 
@@ -153,12 +181,10 @@ const Playback = observer(function Playback({ store, view, node }: Props & { vie
 
 /** The same as dragging the node in the scene list, for the keyboard. */
 const PlaceSelect = observer(function PlaceSelect({ store, node }: { store: AppStore; node: SceneNode }) {
-  const { scene, packs } = store;
+  const { scene } = store;
   const hosts: (Host | null)[] = [
     null,
-    ...scene.nodes.flatMap((other) =>
-      (packs.packs.get(other.pack)?.info.containers ?? []).map((slot) => ({ node: other.id, slot })),
-    ),
+    ...scene.nodes.flatMap((other) => store.openSlots(other.id).map((slot) => ({ node: other.id, slot }))),
   ].filter((host) => scene.canPlace(node.id, host));
   const current = hosts.findIndex((host) => title(host) === title(node.host));
   return (

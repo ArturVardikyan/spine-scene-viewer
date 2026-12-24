@@ -38,6 +38,7 @@ export const Stage = observer(function Stage({ store, view, onView }: Props) {
       {view && <Outline view={view} kind="frame" />}
       <div ref={canvas} className="canvas" />
       {view && <Outline view={view} kind="selection" />}
+      {view && <SlotArea store={store} view={view} />}
       {view && <Markers store={store} view={view} />}
       {store.scene.nodes.length === 0 && (
         <p className="hint">
@@ -67,6 +68,18 @@ const Outline = observer(function Outline({ view, kind }: { view: SceneView; kin
   if (!rect) return null;
   const { x, y, width, height } = rect;
   return <div className={kind} style={{ transform: `translate(${x}px, ${y}px)`, width, height }} />;
+});
+
+/** Highlights the chosen slot. Files from the computer can be dropped on it, see `useFileDrop`. */
+const SlotArea = observer(function SlotArea({ store, view }: { store: AppStore; view: SceneView }) {
+  const { activeSlot } = store.scene;
+  if (!view.slotArea || !activeSlot) return null;
+  const { x, y, width, height } = view.slotArea;
+  return (
+    <div className="slot-area" data-slot-drop style={{ transform: `translate(${x}px, ${y}px)`, width, height }}>
+      <span>{activeSlot.slot}</span>
+    </div>
+  );
 });
 
 const Markers = observer(function Markers({ store, view }: { store: AppStore; view: SceneView }) {

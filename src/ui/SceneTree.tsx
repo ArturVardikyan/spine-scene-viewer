@@ -26,6 +26,7 @@ export const SceneTree = observer(function SceneTree({ store }: { store: AppStor
 const TreeNode = observer(function TreeNode({ store, node }: { store: AppStore; node: SceneNode }) {
   const { scene, packs } = store;
   const pack = packs.packs.get(node.pack);
+  const slots = store.openSlots(node.id);
   return (
     <li>
       <div className="row-line">
@@ -53,9 +54,9 @@ const TreeNode = observer(function TreeNode({ store, node }: { store: AppStore; 
           {node.visible ? '●' : '○'}
         </button>
       </div>
-      {pack && pack.info.containers.length > 0 && (
+      {pack && slots.length > 0 && (
         <ul>
-          {pack.info.containers.map((slot) => (
+          {slots.map((slot) => (
             <TreeSlot
               key={slot}
               store={store}
@@ -73,9 +74,17 @@ const TreeSlot = observer(function TreeSlot(props: { store: AppStore; host: Host
   const { store, host, drawn } = props;
   const drop = useDropTarget(store, host);
   const nodes = store.scene.childrenOf(host);
+  const active = store.scene.isActiveSlot(host);
   return (
     <li className={`slot ${drop.className}`} {...drop.handlers}>
-      <span className="slot-name">{host.slot}</span>
+      <button
+        className="slot-name"
+        aria-pressed={active}
+        title="Choose this slot to fill it"
+        onClick={() => store.scene.selectSlot(active ? null : host)}
+      >
+        {host.slot}
+      </button>
       {!drawn && nodes.length > 0 && <span className="tag bad">Not drawn: no image in this skin</span>}
       {nodes.length > 0 && (
         <ul>

@@ -50,6 +50,49 @@ describe('SceneStore', () => {
   });
 });
 
+describe('chosen slot', () => {
+  const slot = { node: 'panel', slot: '_buttonContainer' };
+
+  it('selects the owner of the slot', () => {
+    scene.selectSlot(slot);
+    expect(scene.selectedId).toBe('panel');
+    expect(scene.isActiveSlot({ ...slot })).toBe(true);
+  });
+
+  it('stays chosen while several Spines are added and set up', () => {
+    scene.selectSlot(slot);
+    scene.add('star', describeSkeleton(star), slot);
+    scene.add('button', describeSkeleton(button), slot);
+    expect(scene.childrenOf(slot).map(({ id }) => id)).toEqual(['button', 'star 2', 'button 2']);
+    for (const id of ['star 2', 'button', 'star', 'panel']) {
+      scene.select(id);
+      expect(scene.activeSlot).toEqual(slot);
+    }
+  });
+
+  it('closes when something else is selected', () => {
+    scene.add('front', describeSkeleton(star));
+    for (const other of ['front', null]) {
+      scene.selectSlot(slot);
+      scene.select(other);
+      expect(scene.activeSlot).toBeNull();
+    }
+  });
+
+  it('closes when its owner is removed, but not when its content is', () => {
+    scene.selectSlot(slot);
+    scene.remove('button');
+    expect(scene.activeSlot).toEqual(slot);
+    scene.remove('panel');
+    expect(scene.activeSlot).toBeNull();
+  });
+
+  it('ignores a slot of a Spine that is not in the scene', () => {
+    scene.selectSlot({ node: 'gone', slot: '_x' });
+    expect(scene.activeSlot).toBeNull();
+  });
+});
+
 describe('scene file', () => {
   it('restores what was saved', () => {
     scene.update('star', { x: -5, scale: 0.5, animation: null, flipped: true });

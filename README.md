@@ -11,6 +11,7 @@ Files are read in the browser. Nothing is uploaded.
 - **Opens** Spine JSON with its atlas and PNG, JPG, WebP or KTX2 textures. Drop a folder anywhere on the page. Several skeletons may share one atlas.
 - **Plays** every skin and animation: loop, speed, pause and scrubbing.
 - **Assembles a scene.** Drag files onto the stage, move them, change their scale and order. While you drag, container slots appear on the stage: drop a Spine on one to place it inside. Placed Spines can hold others.
+- **Fills a chosen slot.** Pick a slot in the panel or in the scene list. It is highlighted on the stage and gets its own drop area for one or more Spines, from the page or straight from your computer.
 - **Selects with a click.** Any Spine on the stage, also one inside a slot, opens with the same controls.
 - **Saves the scene** to a small JSON file. It keeps the layout only, so open it together with the Spine files.
 - **Shows** FPS, draw calls, bones, slots and GPU texture memory.
@@ -24,6 +25,8 @@ A slot named `_<name>Container` or `_<name>Container2` is a place for another Sp
 
 - It needs an attachment, usually an empty image. Pixi does not draw a slot without one, nor anything inside it. The scene list marks such slots, also when only the chosen skin lacks the image.
 - Its bone needs `scaleY: -1`. Spine's Y axis points up and Pixi's points down, so content is upside down otherwise. “Flip vertically” helps while the file is not fixed.
+
+Other slots can be chosen too, under “Other slots”. The same rules apply, and content follows the bone only when the slot shows a plain image, not a mesh.
 
 ## Checks
 

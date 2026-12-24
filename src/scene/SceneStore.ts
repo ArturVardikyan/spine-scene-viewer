@@ -44,6 +44,8 @@ export class SceneStore {
   /** Drawing order: later nodes are in front of earlier ones in the same place. */
   nodes: SceneNode[] = [];
   selectedId: string | null = null;
+  /** The slot being filled. It stays chosen while the user sets up the Spines inside it. */
+  activeSlot: Host | null = null;
 
   constructor() {
     makeAutoObservable(this, {}, { autoBind: true });
@@ -77,7 +79,7 @@ export class SceneStore {
       visible: true,
     });
     const node = this.nodes[this.nodes.length - 1]!;
-    this.selectedId = node.id;
+    this.select(node.id);
     return node;
   }
 
@@ -91,10 +93,23 @@ export class SceneStore {
     const removed = new Set([id, ...this.descendants(id)]);
     this.nodes = this.nodes.filter((node) => !removed.has(node.id));
     if (this.selectedId && removed.has(this.selectedId)) this.selectedId = null;
+    if (this.activeSlot && removed.has(this.activeSlot.node)) this.activeSlot = null;
   }
 
   select(id: string | null): void {
     this.selectedId = this.find(id)?.id ?? null;
+    if (!this.belongsToSlot(this.selectedId, this.activeSlot)) this.activeSlot = null;
+  }
+
+  /** Chooses a slot together with the Spine that owns it. */
+  selectSlot(host: Host | null): void {
+    if (host && !this.find(host.node)) return;
+    this.activeSlot = host;
+    if (host) this.selectedId = host.node;
+  }
+
+  isActiveSlot(host: Host): boolean {
+    return this.activeSlot !== null && sameHost(this.activeSlot, host);
   }
 
   /** A Spine cannot be placed inside itself, directly or through other nodes. */
@@ -132,6 +147,14 @@ export class SceneStore {
     this.frame = frame;
     this.nodes = nodes;
     this.selectedId = null;
+    this.activeSlot = null;
+  }
+
+  /** True for the owner of the slot and for everything inside the slot, at any depth. */
+  private belongsToSlot(id: string | null, slot: Host | null): boolean {
+    if (!id || !slot) return false;
+    if (id === slot.node) return true;
+    return this.childrenOf(slot).some((child) => child.id === id || this.descendants(child.id).includes(id));
   }
 
   private descendants(id: string): string[] {
