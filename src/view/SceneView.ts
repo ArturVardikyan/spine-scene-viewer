@@ -19,10 +19,9 @@ export interface Rect {
   height: number;
 }
 
-export interface SlotMarker {
+/** A container slot on the canvas. */
+export interface SlotBox extends Rect {
   host: Host;
-  x: number;
-  y: number;
 }
 
 export interface Stats {
@@ -34,23 +33,23 @@ export interface Stats {
   textureBytes: number;
 }
 
-/** Container slots hold a tiny empty image, so the highlight has a size of its own. */
-const SLOT_AREA_SIZE = 56;
+/** An empty container slot holds a tiny image, so its outline has a size of its own. */
+const SLOT_BOX_SIZE = 56;
+const FILLED_BOX_SIZE = 24;
 const VIEW_MARGIN = 0.9;
 const STATS_INTERVAL = 500;
 
 /**
  * Draws the scene. Each tick it brings the Pixi objects in line with the store,
  * so every change, from a panel or from a scene file, takes the same path.
- * Outlines and markers are drawn by the page on top of the canvas and do not
+ * Outlines are drawn by the page on top of the canvas and do not
  * affect the draw call count.
  */
 export class SceneView {
   frame: Rect = { x: 0, y: 0, width: 0, height: 0 };
   selection: Rect | null = null;
-  /** The chosen slot on the canvas. */
-  slotArea: Rect | null = null;
-  markers: SlotMarker[] = [];
+  /** Every slot that can hold a Spine, larger ones first, so smaller ones stay on top. */
+  slotBoxes: SlotBox[] = [];
   playback = { time: 0, duration: 0 };
   stats: Stats = { fps: 0, drawCalls: 0, spines: 0, bones: 0, slots: 0, textureBytes: 0 };
 
@@ -71,8 +70,7 @@ export class SceneView {
     makeObservable(this, {
       frame: observable.ref,
       selection: observable.ref,
-      slotArea: observable.ref,
-      markers: observable.ref,
+      slotBoxes: observable.ref,
       playback: observable.ref,
       stats: observable.ref,
     });
@@ -88,14 +86,15 @@ export class SceneView {
     this.app.stage.eventMode = 'static';
     this.app.stage.hitArea = this.app.screen;
     this.app.stage.on('pointerdown', this.onBackgroundDown);
-    element.addEventListener('wheel', this.onWheel, { passive: false });
+    // The parent also holds the slot outlines, and the wheel must work over them.
+    element.parentElement!.addEventListener('wheel', this.onWheel, { passive: false });
     this.countDrawCalls();
     this.app.ticker.add(this.tick);
   }
 
   destroy(): void {
     this.stopDrag?.();
-    this.element.removeEventListener('wheel', this.onWheel);
+    this.element.parentElement!.removeEventListener('wheel', this.onWheel);
     this.app.ticker.remove(this.tick);
     for (const id of [...this.nodes.keys()]) this.removeNode(id);
     this.app.destroy(true);
@@ -134,7 +133,7 @@ export class SceneView {
     this.syncNodes();
     this.store.packs.releaseReplaced();
     const seconds = this.app.ticker.deltaMS / 1000;
-    // The list is walked in order, and hosts must be updated before slot markers are read.
+    // The list is walked in order, and hosts must be updated before slot positions are read.
     for (const node of this.store.scene.nodes) this.nodes.get(node.id)?.update(node, seconds);
     this.attachNodes();
     runInAction(() => this.publish());
@@ -193,7 +192,7 @@ export class SceneView {
   }
 
   private publish(): void {
-    const { scene, dragged } = this.store;
+    const { scene } = this.store;
     const { x, y, scale } = this.world;
     const width = scene.frame.width * scale.x;
     const height = scene.frame.height * scale.y;
@@ -204,38 +203,32 @@ export class SceneView {
     this.selection = bounds?.width
       ? keepEqual(this.selection, { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height })
       : null;
-    const area = this.findSlotArea();
-    this.slotArea = area && keepEqual(this.slotArea, area);
+    const boxes = this.findSlotBoxes().map((box, index) => keepEqual(this.slotBoxes[index] ?? null, box));
+    if (boxes.length !== this.slotBoxes.length || boxes.some((box, index) => box !== this.slotBoxes[index])) {
+      this.slotBoxes = boxes;
+    }
     this.playback = keepEqual(this.playback, { time: selected?.time ?? 0, duration: selected?.duration ?? 0 });
-    if (dragged) this.markers = this.findMarkers();
-    else if (this.markers.length > 0) this.markers = [];
     this.updateStats();
   }
 
-  /** Covers what the slot shows, or a square around its bone when that is too small to see. */
-  private findSlotArea(): Rect | null {
-    const { activeSlot } = this.store.scene;
-    const view = activeSlot && this.nodes.get(activeSlot.node);
-    if (!view?.pack.info.slots.includes(activeSlot!.slot)) return null;
-    const container = view.slotContainer(activeSlot!.slot);
-    if (container?.worldVisible) {
-      const { x, y, width, height } = container.getBounds();
-      if (width >= SLOT_AREA_SIZE && height >= SLOT_AREA_SIZE) return { x, y, width, height };
-    }
-    const { x, y } = view.slotPosition(activeSlot!.slot);
-    const half = SLOT_AREA_SIZE / 2;
-    return { x: x - half, y: y - half, width: SLOT_AREA_SIZE, height: SLOT_AREA_SIZE };
+  private findSlotBoxes(): SlotBox[] {
+    return this.store.scene.nodes
+      .flatMap(({ id }) => {
+        const view = this.nodes.get(id);
+        if (!view?.holder.worldVisible) return [];
+        return this.store.openSlots(id).map((slot) => {
+          const host = this.hostOf(id, slot);
+          const filled = this.store.scene.childrenOf(host).length > 0;
+          return { host, ...slotRect(view, slot, filled ? FILLED_BOX_SIZE : SLOT_BOX_SIZE) };
+        });
+      })
+      .sort((a, b) => b.width * b.height - a.width * a.height);
   }
 
-  private findMarkers(): SlotMarker[] {
-    return this.store.scene.nodes.flatMap((node) => {
-      const view = this.nodes.get(node.id);
-      if (!view) return [];
-      return this.store
-        .openSlots(node.id)
-        .map((slot) => ({ host: { node: node.id, slot }, ...view.slotPosition(slot) }))
-        .filter(({ host }) => this.store.canDrop(host));
-    });
+  /** The same object for the same slot, so unchanged boxes compare as equal. */
+  private hostOf(node: string, slot: string): Host {
+    const known = this.slotBoxes.find(({ host }) => host.node === node && host.slot === slot);
+    return known?.host ?? { node, slot };
   }
 
   private updateStats(): void {
@@ -318,6 +311,18 @@ export class SceneView {
     this.world.scale.set(scale);
     this.world.position.set(cursor.x - before.x * scale, cursor.y - before.y * scale);
   };
+}
+
+/** Covers what the slot shows, but is never smaller than `minSize`. A slot that shows nothing is outlined at its bone. */
+function slotRect(view: SpineNode, slot: string, minSize: number): Rect {
+  const container = view.slotContainer(slot);
+  const bounds = container?.worldVisible ? container.getBounds() : null;
+  const width = Math.max(bounds?.width ?? 0, minSize);
+  const height = Math.max(bounds?.height ?? 0, minSize);
+  const center = bounds?.width
+    ? { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
+    : view.slotPosition(slot);
+  return { x: center.x - width / 2, y: center.y - height / 2, width, height };
 }
 
 function textureBytes({ realWidth, realHeight, resource }: BaseTexture): number {

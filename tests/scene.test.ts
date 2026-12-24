@@ -53,10 +53,20 @@ describe('SceneStore', () => {
 describe('chosen slot', () => {
   const slot = { node: 'panel', slot: '_buttonContainer' };
 
-  it('selects the owner of the slot', () => {
+  it('selects the first Spine inside, or the owner when the slot is empty', () => {
     scene.selectSlot(slot);
-    expect(scene.selectedId).toBe('panel');
+    expect(scene.selectedId).toBe('button');
     expect(scene.isActiveSlot({ ...slot })).toBe(true);
+    scene.selectSlot({ node: 'panel', slot: '_iconContainer' });
+    expect(scene.selectedId).toBe('panel');
+  });
+
+  it('follows the selected Spine', () => {
+    scene.selectSlot(slot);
+    scene.select('star');
+    expect(scene.activeSlot).toEqual({ node: 'button', slot: '_badgeContainer' });
+    scene.place('star', { node: 'panel', slot: '_iconContainer' });
+    expect(scene.activeSlot).toEqual({ node: 'panel', slot: '_iconContainer' });
   });
 
   it('stays chosen while several Spines are added and set up', () => {
@@ -64,7 +74,7 @@ describe('chosen slot', () => {
     scene.add('star', describeSkeleton(star), slot);
     scene.add('button', describeSkeleton(button), slot);
     expect(scene.childrenOf(slot).map(({ id }) => id)).toEqual(['button', 'star 2', 'button 2']);
-    for (const id of ['star 2', 'button', 'star', 'panel']) {
+    for (const id of ['star 2', 'button', 'button 2', 'panel']) {
       scene.select(id);
       expect(scene.activeSlot).toEqual(slot);
     }
@@ -88,8 +98,9 @@ describe('chosen slot', () => {
   });
 
   it('ignores a slot of a Spine that is not in the scene', () => {
+    scene.selectSlot(slot);
     scene.selectSlot({ node: 'gone', slot: '_x' });
-    expect(scene.activeSlot).toBeNull();
+    expect(scene.activeSlot).toEqual(slot);
   });
 });
 

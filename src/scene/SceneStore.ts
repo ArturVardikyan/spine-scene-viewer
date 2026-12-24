@@ -96,16 +96,18 @@ export class SceneStore {
     if (this.activeSlot && removed.has(this.activeSlot.node)) this.activeSlot = null;
   }
 
+  /** Also chooses the slot the Spine is in, unless one of its own slots is chosen. */
   select(id: string | null): void {
-    this.selectedId = this.find(id)?.id ?? null;
-    if (!this.belongsToSlot(this.selectedId, this.activeSlot)) this.activeSlot = null;
+    const node = this.find(id);
+    this.selectedId = node?.id ?? null;
+    if (!node || node.id !== this.activeSlot?.node) this.activeSlot = node?.host ?? null;
   }
 
-  /** Chooses a slot together with the Spine that owns it. */
+  /** Chooses a slot and the first Spine inside it, or the owner of an empty slot. */
   selectSlot(host: Host | null): void {
     if (host && !this.find(host.node)) return;
     this.activeSlot = host;
-    if (host) this.selectedId = host.node;
+    if (host) this.selectedId = this.childrenOf(host)[0]?.id ?? host.node;
   }
 
   isActiveSlot(host: Host): boolean {
@@ -124,6 +126,7 @@ export class SceneStore {
     node.host = host;
     node.x = 0;
     node.y = 0;
+    if (this.selectedId === id) this.select(id);
   }
 
   /** Swaps the node with its neighbour in the same place. */
@@ -146,15 +149,8 @@ export class SceneStore {
   load({ frame, nodes }: SceneData): void {
     this.frame = frame;
     this.nodes = nodes;
-    this.selectedId = null;
     this.activeSlot = null;
-  }
-
-  /** True for the owner of the slot and for everything inside the slot, at any depth. */
-  private belongsToSlot(id: string | null, slot: Host | null): boolean {
-    if (!id || !slot) return false;
-    if (id === slot.node) return true;
-    return this.childrenOf(slot).some((child) => child.id === id || this.descendants(child.id).includes(id));
+    this.select(nodes[0]?.id ?? null);
   }
 
   private descendants(id: string): string[] {
@@ -170,7 +166,7 @@ export class SceneStore {
   }
 }
 
-function sameHost(a: Host | null, b: Host | null): boolean {
+export function sameHost(a: Host | null, b: Host | null): boolean {
   return a === b || (a !== null && b !== null && a.node === b.node && a.slot === b.slot);
 }
 

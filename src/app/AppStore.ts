@@ -2,7 +2,7 @@ import { makeAutoObservable, runInAction } from 'mobx';
 import { parseChecksConfig } from '../checks/config';
 import { fileNameOf, groupPacks, type SourceFile } from '../files/group';
 import { isSkeletonJson, type SkeletonJson } from '../files/skeleton';
-import { SceneStore, type Host } from '../scene/SceneStore';
+import { SceneStore, sameHost, type Host } from '../scene/SceneStore';
 import { isSceneFile, readScene } from '../scene/sceneFile';
 import { PackStore } from './PackStore';
 
@@ -13,6 +13,10 @@ export class AppStore {
   readonly packs = new PackStore();
   readonly scene = new SceneStore();
   dragged: Dragged | null = null;
+  /** Files from the computer are over the page, or over the slot in `host`. */
+  fileDrag: { host: Host | null } | null = null;
+  /** Outlines of container slots on the stage. */
+  showSlots = true;
   messages: string[] = [];
   loading = false;
 
@@ -81,15 +85,26 @@ export class AppStore {
     if (pack) this.scene.add(name, pack.info, host, x, y);
   }
 
-  /** Slots of a node offered as places: containers, slots already in use and the chosen one. */
+  /** Slots of a node offered as places: containers, and any slot a scene file already uses. */
   openSlots(id: string): string[] {
     const node = this.scene.find(id);
     const info = node && this.packs.packs.get(node.pack)?.info;
     if (!info) return [];
-    return info.slots.filter((slot) => {
-      const host = { node: id, slot };
-      return info.containers.includes(slot) || this.scene.isActiveSlot(host) || this.scene.childrenOf(host).length > 0;
-    });
+    return info.slots.filter(
+      (slot) => info.containers.includes(slot) || this.scene.childrenOf({ node: id, slot }).length > 0,
+    );
+  }
+
+  setFileDrag(fileDrag: { host: Host | null } | null): void {
+    this.fileDrag = fileDrag;
+  }
+
+  isFileOver(host: Host): boolean {
+    return this.fileDrag !== null && sameHost(this.fileDrag.host, host);
+  }
+
+  toggleSlots(): void {
+    this.showSlots = !this.showSlots;
   }
 
   startDrag(dragged: Dragged): void {

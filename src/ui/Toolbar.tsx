@@ -33,6 +33,10 @@ export const Toolbar = observer(function Toolbar({ store, view }: { store: AppSt
       <button onClick={() => void createExample().then(store.openFiles)}>Load example</button>
       <span className="spacer" />
       <label className="inline">
+        <input type="checkbox" checked={store.showSlots} onChange={store.toggleSlots} />
+        Show slots
+      </label>
+      <label className="inline">
         Frame
         <select
           value={frame}
