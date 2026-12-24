@@ -23,7 +23,7 @@ Files are read in the browser. Nothing is uploaded.
 
 A slot named `_<name>Container` or `_<name>Container2` is a place for another Spine:
 
-- It needs an attachment, usually an empty image. Pixi does not draw a slot without one, nor anything inside it. The scene list marks such slots, also when only the chosen skin lacks the image.
+- It needs an attachment, usually an empty image. Pixi does not draw a slot without one, nor anything inside it. The image may come from the starting pose, a skin or an animation. While a slot has none, the page says that its content is hidden.
 - Its bone needs `scaleY: -1`. Spine's Y axis points up and Pixi's points down, so content is upside down otherwise. “Flip vertically” helps while the file is not fixed.
 
 ## Checks

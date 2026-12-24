@@ -63,6 +63,15 @@ describe('runChecks', () => {
     expect(check({ bones: [{ ...root, scaleY: -1 }, flipped], slots, skins }, input)).toHaveLength(1);
   });
 
+  it('accepts a container whose image is switched on by an animation', () => {
+    const slots = [{ name: '_reelsContainer', bone: 'reels' }];
+    const skins = [{ name: 'default', attachments: { _reelsContainer: { empty: {} } } }];
+    const found = (animations: SkeletonJson['animations']) =>
+      check({ bones: [root, { ...flipped, name: 'reels' }], slots, skins, animations }, { atlas: atlas('empty') });
+    expect(found({ idle: { slots: { _reelsContainer: { attachment: [{ name: 'empty' }] } } } })).toEqual([]);
+    expect(found({ idle: {} })).toEqual([expect.stringContaining('container-attachments')]);
+  });
+
   it('warns about a container that holds a mesh', () => {
     const slots = [{ name: '_textContainer', bone: 'text', attachment: 'box' }];
     const skins = [{ name: 'default', attachments: { _textContainer: { box: { type: 'mesh' } } } }];

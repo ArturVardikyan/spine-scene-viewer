@@ -1,11 +1,16 @@
 import { observer } from 'mobx-react-lite';
 import type { AppStore } from '../app/AppStore';
-import { isSlotDrawn } from '../files/skeleton';
 import type { Host } from '../scene/SceneStore';
-import { useDropTarget } from './SceneTree';
+import type { SceneView } from '../view/SceneView';
+import { UndrawnNote, useDropTarget } from './SceneTree';
+
+interface Props {
+  store: AppStore;
+  view: SceneView | null;
+}
 
 /** Choosing a container slot and filling it with one or more Spines. */
-export const SlotPanel = observer(function SlotPanel({ store }: { store: AppStore }) {
+export const SlotPanel = observer(function SlotPanel({ store, view }: Props) {
   const { scene } = store;
   const owners = scene.nodes
     .map((node) => ({ id: node.id, slots: store.openSlots(node.id) }))
@@ -43,7 +48,7 @@ export const SlotPanel = observer(function SlotPanel({ store }: { store: AppStor
         </select>
       )}
       {scene.activeSlot ? (
-        <ChosenSlot store={store} host={scene.activeSlot} />
+        <ChosenSlot store={store} view={view} host={scene.activeSlot} />
       ) : (
         owners.length > 0 && <p className="note">Or click a slot on the stage.</p>
       )}
@@ -51,11 +56,9 @@ export const SlotPanel = observer(function SlotPanel({ store }: { store: AppStor
   );
 });
 
-const ChosenSlot = observer(function ChosenSlot({ store, host }: { store: AppStore; host: Host }) {
+const ChosenSlot = observer(function ChosenSlot({ store, view, host }: Props & { host: Host }) {
   const { scene, packs } = store;
   const drop = useDropTarget(store, host);
-  const owner = scene.find(host.node);
-  const json = owner && packs.packs.get(owner.pack)?.json;
   const inside = scene.childrenOf(host);
   const files = packs.list.filter((pack) => pack.data);
   const over = store.isFileOver(host) ? 'drop-over' : drop.className;
@@ -79,10 +82,8 @@ const ChosenSlot = observer(function ChosenSlot({ store, host }: { store: AppSto
           </ul>
         </details>
       )}
-      {json && !isSlotDrawn(json, host.slot, owner.skin) && (
-        <p className="tag bad">Not drawn: no image in this skin</p>
-      )}
       <h3>In this slot ({inside.length})</h3>
+      {inside.length > 0 && <UndrawnNote view={view} host={host} />}
       {inside.length > 0 && (
         <ul className="rows">
           {inside.map((node) => (

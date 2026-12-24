@@ -50,6 +50,8 @@ export class SceneView {
   selection: Rect | null = null;
   /** Every slot that can hold a Spine, larger ones first, so smaller ones stay on top. */
   slotBoxes: SlotBox[] = [];
+  /** Slots that Pixi does not draw at this moment, together with everything inside them. */
+  undrawnSlots: Host[] = [];
   playback = { time: 0, duration: 0 };
   stats: Stats = { fps: 0, drawCalls: 0, spines: 0, bones: 0, slots: 0, textureBytes: 0 };
 
@@ -71,6 +73,7 @@ export class SceneView {
       frame: observable.ref,
       selection: observable.ref,
       slotBoxes: observable.ref,
+      undrawnSlots: observable.ref,
       playback: observable.ref,
       stats: observable.ref,
     });
@@ -207,8 +210,17 @@ export class SceneView {
     if (boxes.length !== this.slotBoxes.length || boxes.some((box, index) => box !== this.slotBoxes[index])) {
       this.slotBoxes = boxes;
     }
+    const undrawn = boxes.map(({ host }) => host).filter((host) => !this.isDrawn(host));
+    if (undrawn.length !== this.undrawnSlots.length || undrawn.some((host, index) => host !== this.undrawnSlots[index])) {
+      this.undrawnSlots = undrawn;
+    }
     this.playback = keepEqual(this.playback, { time: selected?.time ?? 0, duration: selected?.duration ?? 0 });
     this.updateStats();
+  }
+
+  /** The runtime decides: an image may come from the skin, the starting pose or an animation. */
+  private isDrawn({ node, slot }: Host): boolean {
+    return this.nodes.get(node)?.slotContainer(slot)?.visible ?? false;
   }
 
   private findSlotBoxes(): SlotBox[] {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseAtlas } from '../src/files/atlas';
 import { findPage, groupPacks, type SourceFile } from '../src/files/group';
-import { CONTAINER_SLOT, describeSkeleton, isSkeletonJson, isSlotDrawn, type SkinJson } from '../src/files/skeleton';
+import { CONTAINER_SLOT, describeSkeleton, isSkeletonJson, slotAttachments, type SkeletonJson } from '../src/files/skeleton';
 
 const source = (path: string): SourceFile => ({ path, file: new File([], path) });
 const group = (...paths: string[]) => {
@@ -78,19 +78,22 @@ describe('skeleton', () => {
     expect(describeSkeleton({ skins: [{ name: 'red' }] }).skins).toEqual(['red']);
   });
 
-  it('knows in which skins a slot is drawn', () => {
-    const slots = [
-      { name: '_aContainer', bone: 'root', attachment: 'empty' },
-      { name: '_bContainer', bone: 'root', attachment: 'empty' },
-      { name: '_cContainer', bone: 'root' },
-    ];
-    const skins: SkinJson[] = [
-      { name: 'default', attachments: { _aContainer: { empty: {} } } },
-      { name: 'wide', attachments: { _bContainer: { empty: {} } } },
-    ];
-    const drawn = (skin: string) => slots.map(({ name }) => isSlotDrawn({ slots, skins }, name, skin));
-    expect(drawn('wide')).toEqual([true, true, false]);
-    expect(drawn('default')).toEqual([true, false, false]);
+  it('finds every attachment a slot can show', () => {
+    const json: SkeletonJson = {
+      slots: [
+        { name: '_startContainer', bone: 'root', attachment: 'empty' },
+        { name: '_animatedContainer', bone: 'root' },
+        { name: '_unusedContainer', bone: 'root' },
+      ],
+      skins: [
+        { name: 'default', attachments: { _animatedContainer: { box: { width: 1 } }, _unusedContainer: { box: {} } } },
+        { name: 'wide', attachments: { _startContainer: { empty: { width: 2 } } } },
+      ],
+      animations: { idle: { slots: { _animatedContainer: { attachment: [{ name: null }, { name: 'box' }] } } } },
+    };
+    expect(slotAttachments(json, '_startContainer')).toEqual([{ width: 2 }]);
+    expect(slotAttachments(json, '_animatedContainer')).toEqual([{ width: 1 }]);
+    expect(slotAttachments(json, '_unusedContainer')).toEqual([]);
   });
 
   it('tells a skeleton from other JSON', () => {

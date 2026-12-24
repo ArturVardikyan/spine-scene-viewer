@@ -24,11 +24,11 @@ export const App = observer(function App({ store }: { store: AppStore }) {
       <Toolbar store={store} view={view} />
       <aside className="side" aria-label="Files and scene">
         <Library store={store} />
-        <SceneTree store={store} />
+        <SceneTree store={store} view={view} />
       </aside>
       <Stage store={store} view={view} onView={setView} />
       <aside className="side" aria-label="Details">
-        <SlotPanel store={store} />
+        <SlotPanel store={store} view={view} />
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'inspector'} onClick={() => setTab('inspector')}>
             Selected Spine

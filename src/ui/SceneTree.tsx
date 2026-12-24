@@ -1,10 +1,15 @@
 import { observer } from 'mobx-react-lite';
 import { useState, type DragEvent } from 'react';
 import type { AppStore } from '../app/AppStore';
-import { isSlotDrawn } from '../files/skeleton';
-import type { Host, SceneNode } from '../scene/SceneStore';
+import { sameHost, type Host, type SceneNode } from '../scene/SceneStore';
+import type { SceneView } from '../view/SceneView';
 
-export const SceneTree = observer(function SceneTree({ store }: { store: AppStore }) {
+interface Props {
+  store: AppStore;
+  view: SceneView | null;
+}
+
+export const SceneTree = observer(function SceneTree({ store, view }: Props) {
   const drop = useDropTarget(store, null);
   const nodes = store.scene.childrenOf(null);
   return (
@@ -15,7 +20,7 @@ export const SceneTree = observer(function SceneTree({ store }: { store: AppStor
       ) : (
         <ul className="rows tree">
           {nodes.map((node) => (
-            <TreeNode key={node.id} store={store} node={node} />
+            <TreeNode key={node.id} store={store} view={view} node={node} />
           ))}
         </ul>
       )}
@@ -23,7 +28,7 @@ export const SceneTree = observer(function SceneTree({ store }: { store: AppStor
   );
 });
 
-const TreeNode = observer(function TreeNode({ store, node }: { store: AppStore; node: SceneNode }) {
+const TreeNode = observer(function TreeNode({ store, view, node }: Props & { node: SceneNode }) {
   const { scene, packs } = store;
   const pack = packs.packs.get(node.pack);
   const slots = store.openSlots(node.id);
@@ -57,12 +62,7 @@ const TreeNode = observer(function TreeNode({ store, node }: { store: AppStore; 
       {pack && slots.length > 0 && (
         <ul>
           {slots.map((slot) => (
-            <TreeSlot
-              key={slot}
-              store={store}
-              host={{ node: node.id, slot }}
-              drawn={isSlotDrawn(pack.json, slot, node.skin)}
-            />
+            <TreeSlot key={slot} store={store} view={view} host={{ node: node.id, slot }} />
           ))}
         </ul>
       )}
@@ -70,8 +70,7 @@ const TreeNode = observer(function TreeNode({ store, node }: { store: AppStore; 
   );
 });
 
-const TreeSlot = observer(function TreeSlot(props: { store: AppStore; host: Host; drawn: boolean }) {
-  const { store, host, drawn } = props;
+const TreeSlot = observer(function TreeSlot({ store, view, host }: Props & { host: Host }) {
   const drop = useDropTarget(store, host);
   const nodes = store.scene.childrenOf(host);
   const active = store.scene.isActiveSlot(host);
@@ -85,16 +84,22 @@ const TreeSlot = observer(function TreeSlot(props: { store: AppStore; host: Host
       >
         {host.slot}
       </button>
-      {!drawn && nodes.length > 0 && <span className="tag bad">Not drawn: no image in this skin</span>}
+      {nodes.length > 0 && <UndrawnNote view={view} host={host} />}
       {nodes.length > 0 && (
         <ul>
           {nodes.map((node) => (
-            <TreeNode key={node.id} store={store} node={node} />
+            <TreeNode key={node.id} store={store} view={view} node={node} />
           ))}
         </ul>
       )}
     </li>
   );
+});
+
+/** Explains why the content of a slot is not on the stage. */
+export const UndrawnNote = observer(function UndrawnNote({ view, host }: { view: SceneView | null; host: Host }) {
+  if (!view?.undrawnSlots.some((slot) => sameHost(slot, host))) return null;
+  return <p className="tag bad">Hidden now: the slot has no image</p>;
 });
 
 /** Lets a file or a node be dropped into a slot, or into the scene when `host` is `null`. */

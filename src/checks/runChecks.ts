@@ -1,5 +1,5 @@
 import type { AtlasPage } from '../files/atlas';
-import { CONTAINER_SLOT, listSkins, type AttachmentJson, type SkeletonJson } from '../files/skeleton';
+import { CONTAINER_SLOT, listSkins, slotAttachments, type AttachmentJson, type SkeletonJson } from '../files/skeleton';
 import type { CheckId, ChecksConfig } from './config';
 
 export interface CheckInput {
@@ -69,9 +69,9 @@ const CHECKS: Record<CheckId, Check> = {
       .map(({ name }) => warning(`Slot "${name}" looks like a container. Expected a name like "_buttonContainer".`)),
 
   'container-attachments': ({ skeleton }) =>
-    containers(skeleton).flatMap(({ name, attachment }) => {
-      const found = listSkins(skeleton).flatMap((skin) => skin.attachments?.[name]?.[attachment ?? ''] ?? []);
-      if (found.length === 0) return [error(`Container "${name}" has no attachment, so its content is not drawn.`)];
+    containers(skeleton).flatMap(({ name }) => {
+      const found = slotAttachments(skeleton, name);
+      if (found.length === 0) return [error(`Container "${name}" never has an attachment, so its content is not drawn.`)];
       if (found.every(({ type = 'region' }) => type === 'region')) return [];
       return [warning(`Container "${name}" does not hold a plain image, so its content will not follow the bone.`)];
     }),

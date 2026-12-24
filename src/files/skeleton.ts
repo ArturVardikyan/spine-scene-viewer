@@ -38,7 +38,7 @@ export interface SkinJson {
 }
 
 export interface AnimationJson {
-  slots?: Record<string, unknown>;
+  slots?: Record<string, { attachment?: { name?: string | null }[] }>;
   bones?: Record<string, unknown>;
 }
 
@@ -78,14 +78,15 @@ export function describeSkeleton(json: SkeletonJson): SkeletonInfo {
   };
 }
 
-/**
- * Pixi does not draw a slot without an attachment, nor anything placed inside it.
- * The attachment is looked up in the chosen skin and then in "default".
- */
-export function isSlotDrawn(json: SkeletonJson, slotName: string, skinName: string | null): boolean {
-  const attachment = json.slots?.find(({ name }) => name === slotName)?.attachment;
-  if (!attachment) return false;
-  return listSkins(json)
-    .filter(({ name }) => name === skinName || name === 'default')
-    .some((skin) => skin.attachments?.[slotName]?.[attachment] !== undefined);
+/** Every attachment a slot can show: the one it starts with and those that animations switch on. */
+export function slotAttachments(json: SkeletonJson, slotName: string): AttachmentJson[] {
+  const names = new Set([
+    json.slots?.find(({ name }) => name === slotName)?.attachment,
+    ...Object.values(json.animations ?? {}).flatMap(
+      ({ slots }) => slots?.[slotName]?.attachment?.map(({ name }) => name) ?? [],
+    ),
+  ]);
+  return listSkins(json).flatMap(({ attachments }) =>
+    [...names].flatMap((name) => (name && attachments?.[slotName]?.[name]) || []),
+  );
 }
