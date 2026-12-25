@@ -10,7 +10,7 @@ export const Library = observer(function Library({ store }: { store: AppStore })
       {list.length === 0 && <p className="note">Drop a folder with Spine files anywhere on the page.</p>}
       <ul className="rows">
         {list.map((pack) => {
-          const problems = findings.get(pack.name)!.filter(({ level }) => level !== 'info').length;
+          const problems = findings.get(pack.name)!.filter(({ level }) => level !== 'info');
           return (
             <li key={pack.name}>
               <button
@@ -27,7 +27,9 @@ export const Library = observer(function Library({ store }: { store: AppStore })
               >
                 <span className="name">{pack.name}</span>
                 {pack.data ? <span className="tag">{pack.info.version}</span> : <span className="tag bad">Not loaded</span>}
-                {problems > 0 && <span className="tag bad">{problems} to check</span>}
+                {problems.length > 0 && (
+                  <span className={`tag ${problems.some(({ level }) => level === 'error') ? 'bad' : 'warn'}`}>{problems.length} to check</span>
+                )}
               </button>
             </li>
           );

@@ -2,6 +2,7 @@ import { Container } from 'pixi.js';
 import { Spine } from 'pixi-spine';
 import type { Pack } from '../app/PackStore';
 import type { SceneNode } from '../scene/SceneStore';
+import { fillEmptySlots } from '../spine/fillEmptySlots';
 
 /** The Pixi side of one scene node: a holder with position and scale, and the Spine in it. */
 export class SpineNode {
@@ -16,6 +17,7 @@ export class SpineNode {
   ) {
     this.spine = new Spine(pack.data!);
     this.spine.autoUpdate = false;
+    fillEmptySlots(this.spine, pack.json, pack.info.slots);
     this.holder.addChild(this.spine);
     this.holder.eventMode = 'static';
     this.holder.cursor = 'move';

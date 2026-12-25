@@ -71,7 +71,7 @@ const CHECKS: Record<CheckId, Check> = {
   'container-attachments': ({ skeleton }) =>
     containers(skeleton).flatMap(({ name }) => {
       const found = slotAttachments(skeleton, name);
-      if (found.length === 0) return [error(`Container "${name}" never has an attachment, so its content is not drawn.`)];
+      if (found.length === 0) return [warning(`Container "${name}" has no image. This page adds an empty one; a game must do the same in code.`)];
       if (found.every(({ type = 'region' }) => type === 'region')) return [];
       return [warning(`Container "${name}" does not hold a plain image, so its content will not follow the bone.`)];
     }),

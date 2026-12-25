@@ -102,6 +102,7 @@ input { accent-color: var(--accent); }
 .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .tag { width: fit-content; padding: 1px 6px; border-radius: 4px; background: var(--page); color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
 .tag.bad { background: var(--fail-soft); color: var(--fail); }
+.tag.warn { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
 .icon { padding: 0 8px; }
 .tree ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 4px 0 4px 12px; }
 .slot { padding: 4px 6px; border: 1px dashed var(--line); border-radius: 6px; }

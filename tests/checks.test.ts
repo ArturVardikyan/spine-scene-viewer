@@ -34,8 +34,8 @@ describe('runChecks', () => {
     );
     expect(findings.map(({ level, check: id }) => [level, id])).toEqual([
       ['error', 'names'],
-      ['error', 'container-attachments'],
       ['warning', 'container-names'],
+      ['warning', 'container-attachments'],
       ['warning', 'container-orientation'],
       ['info', 'atlas-unused'],
     ]);

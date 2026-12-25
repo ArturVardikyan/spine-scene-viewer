@@ -99,7 +99,7 @@ const TreeSlot = observer(function TreeSlot({ store, view, host }: Props & { hos
 /** Explains why the content of a slot is not on the stage. */
 export const UndrawnNote = observer(function UndrawnNote({ view, host }: { view: SceneView | null; host: Host }) {
   if (!view?.undrawnSlots.some((slot) => sameHost(slot, host))) return null;
-  return <p className="tag bad">Hidden now: the slot has no image</p>;
+  return <p className="tag bad">Hidden now: the animation switches this slot off</p>;
 });
 
 /** Lets a file or a node be dropped into a slot, or into the scene when `host` is `null`. */
